@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>9GAGGER Pro</title>
+    <link rel="stylesheet" href="popup.css">
+    <script src="settings.js" defer></script>
+    <script src="popup.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <h1><img src="wordmark.svg" alt="9GAGGER"> <span class="chip">pro</span></h1>
+    </header>
+    <main>
+      <label class="row">
+        Extension enabled
+        <input id="enabled" type="checkbox" role="switch" disabled>
+      </label>
+      <fieldset id="video-settings" aria-label="Video settings" disabled>
+        <label class="row">
+          Show video controls
+          <input id="controls" type="checkbox" role="switch">
+        </label>
+        <label class="row">
+          Hide 9GAG mute button
+          <input id="hideSoundToggle" type="checkbox" role="switch">
+        </label>
+        <label class="row">
+          Unmute videos by default
+          <input id="audioUnmuted" type="checkbox" role="switch">
+        </label>
+        <div class="volume">
+          <label for="volume" class="row">
+            Global volume
+            <output id="volume-value" for="volume" aria-hidden="true">100%</output>
+          </label>
+          <input id="volume" type="range" min="0" max="100" value="100">
+        </div>
+      </fieldset>
+      <p id="error" role="status" hidden></p>
+    </main>
+  </body>
+</html>

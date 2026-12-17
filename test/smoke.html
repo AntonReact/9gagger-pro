@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>9GAGGER Pro smoke check</title>
+<link rel="stylesheet" href="../extension/content.css">
+<p id="result">Running…</p>
+<article><div class="post-list-item__media"><video id="feed" muted></video><div class="sound-toggle off"></div></div></article>
+<div class="post-container"><video id="post" controls="controls"></video><div class="sound-toggle on"></div></div>
+<video id="unrelated"></video>
+<script>
+  let onChange;
+  let onMessage;
+  let loadSettings;
+  globalThis.browser = {
+    storage: {
+      local: { get: () => new Promise((resolve) => { loadSettings = resolve; }) },
+      onChanged: { addListener: (listener) => { onChange = listener; } }
+    },
+    runtime: {
+      onMessage: { addListener: (listener) => { onMessage = listener; } },
+      sendMessage: async () => true
+    }
+  };
+
+  const feed = document.querySelector("#feed");
+  const post = document.querySelector("#post");
+  const unrelated = document.querySelector("#unrelated");
+  feed.volume = 0.4;
+  feed.muted = true;
+  unrelated.volume = 0.6;
+</script>
+<script src="../extension/settings.js"></script>
+<script src="../extension/audio.js"></script>
+<script src="../extension/content.js"></script>
+<script>
+  const result = document.querySelector("#result");
+  const soundToggles = Array.from(document.querySelectorAll(".sound-toggle"));
+  const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+  const hidden = (node) => getComputedStyle(node).display === "none";
+
+  function assert(condition, message) {
+    if (!condition) throw new Error(message);
+  }
+
+  function change(key, newValue) {
+    onChange({ [key]: { newValue } }, "local");
+  }
+
+  function audioTab(active) {
+    onMessage({ type: "9gagger-audio-tab", active }, {}, () => {});
+  }
+
+  async function check() {
+    change("volume", 35);
+    loadSettings(defaultSettings);
+    await tick();
+    assert(feed.controls && feed.volume === 0.35 && feed.muted, "Feed settings and mute state");
+    assert(post.controls && post.volume === 0.35 && post.muted, "Permalink volume and default mute");
+    assert(!unrelated.controls && unrelated.volume === 0.6 && !unrelated.muted, "Unrelated video");
+    assert(soundToggles.every(hidden), "Both 9GAG mute button variants start hidden");
+    change("hideSoundToggle", false);
+    assert(soundToggles.every((node) => !hidden(node)), "9GAG mute buttons return when hiding is disabled");
+    change("hideSoundToggle", true);
+    assert(soundToggles.every(hidden), "9GAG mute buttons hide again");
+
+    let feedPaused = false;
+    let postWidth = 180;
+    Object.defineProperty(feed, "paused", { get: () => feedPaused });
+    Object.defineProperty(post, "paused", { value: false });
+    feed.getBoundingClientRect = () => ({ left: 0, top: 0, right: 100, bottom: 80 });
+    post.getBoundingClientRect = () => ({ left: 0, top: 100, right: postWidth, bottom: 180 });
+    audioTab(true);
+    assert(feed.muted && post.muted, "Active tab respects muted default");
+    change("audioMuted", false);
+    assert(feed.muted && !post.muted, "Most visible playing post gets sound");
+    postWidth = 20;
+    window.dispatchEvent(new Event("scroll"));
+    await new Promise(requestAnimationFrame);
+    assert(!feed.muted && post.muted, "Scrolling changes the automatic audio source");
+    postWidth = 180;
+    feedPaused = true;
+    feed.dispatchEvent(new Event("pause"));
+    assert(feed.muted && !post.muted, "Paused video gives up automatic audio");
+    feedPaused = false;
+    feed.muted = false;
+    feed.dispatchEvent(new Event("volumechange"));
+    assert(!feed.muted && post.muted, "Manual unmute takes over");
+    feed.muted = true;
+    feed.dispatchEvent(new Event("volumechange"));
+    assert(feed.muted && post.muted, "Manual mute is respected");
+    audioTab(false);
+    assert(feed.muted && post.muted, "Inactive tab stays muted");
+    change("audioMuted", true);
+    audioTab(true);
+
+    change("controls", false);
+    assert(!feed.controls && post.getAttribute("controls") === "controls", "Controls-only rollback");
+    change("controls", true);
+    feed.removeAttribute("controls");
+    await tick();
+    assert(feed.controls, "Controls survive a player update");
+
+    const lazyPost = document.createElement("article");
+    lazyPost.innerHTML = '<div class="post-list-item__media"><video></video><div class="sound-toggle off"></div></div>';
+    document.body.append(lazyPost);
+    const lazyVideo = lazyPost.querySelector("video");
+    await tick();
+    assert(lazyVideo.controls && lazyVideo.volume === 0.35, "Lazy-loaded video");
+    assert(hidden(lazyPost.querySelector(".sound-toggle")), "Lazy-loaded 9GAG mute button is hidden");
+    lazyPost.remove();
+    await tick();
+    assert(!lazyVideo.controls && lazyVideo.volume === 1, "Removed post rolls back");
+
+    change("volume", 0);
+    assert(feed.volume === 0 && post.volume === 0 && feed.muted && post.muted, "Zero volume");
+    change("enabled", false);
+    assert(!feed.controls && feed.volume === 0.4, "Master switch restores the feed");
+    assert(post.getAttribute("controls") === "controls" && post.volume === 1 && !post.muted, "Original post settings");
+    assert(soundToggles.every((node) => !hidden(node)), "Master switch restores 9GAG mute buttons");
+    document.body.append(lazyPost);
+    await tick();
+    assert(!lazyVideo.controls && lazyVideo.volume === 1, "New videos stay untouched while disabled");
+
+    change("enabled", true);
+    assert(feed.controls && feed.volume === 0 && feed.muted, "Saved feed settings restored");
+    assert(soundToggles.every(hidden), "Master switch reapplies 9GAG mute button hiding");
+    assert(lazyVideo.controls && lazyVideo.volume === 0, "Previously unmanaged posts pick up settings");
+    change("volume", 100);
+    assert(feed.volume === 1 && post.volume === 1, "Full volume");
+    result.textContent = "PASS";
+  }
+
+  check().catch((error) => {
+    result.textContent = `FAIL: ${error.message}`;
+    throw error;
+  });
+</script>
+</html>

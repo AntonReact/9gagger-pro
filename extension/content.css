@@ -1,0 +1,3 @@
+html[data-9gagger-hide-sound-toggle] div.sound-toggle {
+  display: none !important;
+}

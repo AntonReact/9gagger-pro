@@ -1,0 +1,33 @@
+{
+  "manifest_version": 3,
+  "name": "9GAGGER Pro",
+  "version": "0.2.0",
+  "description": "Native video controls, global volume, and single-video audio for 9GAG posts.",
+  "permissions": ["storage"],
+  "host_permissions": ["https://9gag.com/*", "https://www.9gag.com/*"],
+  "icons": {
+    "16": "icons/9gag-16.png",
+    "32": "icons/9gag-32.png",
+    "48": "icons/9gag-48.png",
+    "128": "icons/9gag-128.png"
+  },
+  "action": {
+    "default_title": "9GAGGER Pro",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/9gag-16.png",
+      "32": "icons/9gag-32.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js",
+    "scripts": ["background.js"]
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://9gag.com/*", "https://www.9gag.com/*"],
+      "css": ["content.css"],
+      "js": ["settings.js", "audio.js", "content.js"]
+    }
+  ]
+}
